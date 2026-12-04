@@ -1,0 +1,1578 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="פלטפורמה עצמאית לניהול הון, השקעות וחיסכון לאזרח הישראלי — Local-First & Zero-Trust">
+  <meta name="theme-color" content="#2563eb">
+
+  <!-- Strict CSP: Zero CDNs, zero telemetry. Outbound allowed ONLY for anonymous public quote worker when Air-Gap is OFF -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self' 'unsafe-inline'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://query1.finance.yahoo.com https://query2.finance.yahoo.com;">
+
+  <title>🛡️ כספת הון — ניהול הון, השקעות וחיסכון לישראל</title>
+
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg">
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+  <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+
+  <!-- ==================== FULL-SCREEN VAULT LOCK OVERLAY ==================== -->
+  <div class="vault-lock-screen hidden" id="vault-lock-overlay">
+    <div class="vault-lock-card">
+      <div class="text-center mb-lg">
+        <div style="font-size:3rem; margin-bottom:8px">🔐</div>
+        <h2 class="text-xl font-bold">כספת מקומית מוצפנת (AES-256)</h2>
+        <p class="text-xs" style="color:#94a3b8; margin-top:4px">
+          הנתונים שמורים מקומית במכשירך בלבד ומוגנים באמצעות Argon2id + AES-256-GCM
+        </p>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="unlock-vault-password">סיסמת מאסטר</label>
+        <input type="password" class="form-input" id="unlock-vault-password" placeholder="הזן סיסמת מאסטר לפתיחת הכספת...">
+      </div>
+
+      <div id="unlock-error-msg" class="text-xs text-danger mb-sm hidden"></div>
+
+      <div class="flex flex-col gap-sm mt-md">
+        <button class="btn btn-primary btn-block btn-lg" id="btn-unlock-vault">🔓 פתח כספת</button>
+        <button class="btn btn-teal btn-block hidden" id="btn-unlock-biometric">🫆 פתיחה ביומטרית (טביעת אצבע / זיהוי פנים)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-container">
+
+    <!-- ==================== HEADER ==================== -->
+    <header class="app-header">
+      <div class="logo">
+        <span>🛡️</span>
+        <span>כספת הון</span>
+        <span class="logo-sub">| ניהול הון, השקעות וחיסכון לישראל</span>
+      </div>
+
+      <div class="header-actions">
+        <button class="security-pill" id="btn-toggle-airgap" title="החלף מצב כספת סגורה (אופליין מוחלט מול שואב שערים אנונימי)">
+          <span id="airgap-icon">🌐</span>
+          <span id="airgap-label">שערים אנונימיים</span>
+        </button>
+
+        <button class="security-pill" id="btn-vault-status" title="הגדרת סיסמת מאסטר / נעילת הכספת המקומית">
+          <span id="vault-status-icon">🛡️</span>
+          <span id="vault-status-label">אבטחת כספת</span>
+        </button>
+
+        <button class="btn btn-ghost btn-sm" id="btn-open-guide" title="מדריך שימוש מלא למשתמש">📖 מדריך</button>
+        <button class="btn btn-ghost btn-icon" id="btn-theme-toggle" title="החלף ערכת נושא (בהיר / כהה)">🌓</button>
+        <button class="btn btn-ghost btn-icon" id="btn-settings" title="הגדרות וניהול נתונים">⚙️</button>
+      </div>
+    </header>
+
+    <!-- ==================== NAVIGATION ==================== -->
+    <nav class="app-nav">
+      <button class="nav-item active" data-view="dashboard">
+        <span class="nav-icon">📊</span>
+        <span class="nav-label">מרכז שליטה</span>
+      </button>
+      <button class="nav-item" data-view="import">
+        <span class="nav-icon">📥</span>
+        <span class="nav-label">ייבוא תנועות</span>
+      </button>
+      <button class="nav-item" data-view="transactions">
+        <span class="nav-icon">📋</span>
+        <span class="nav-label">תנועות</span>
+      </button>
+      <button class="nav-item" data-view="insights">
+        <span class="nav-icon">💡</span>
+        <span class="nav-label">תובנות ואנומליות</span>
+      </button>
+      <button class="nav-item" data-view="investments">
+        <span class="nav-icon">📈</span>
+        <span class="nav-label">תיק השקעות</span>
+      </button>
+      <button class="nav-item" data-view="budgets">
+        <span class="nav-icon">🎯</span>
+        <span class="nav-label">יעדים וצמיחה</span>
+      </button>
+      <button class="nav-item" data-view="guide">
+        <span class="nav-icon">📖</span>
+        <span class="nav-label">מדריך למשתמש</span>
+      </button>
+    </nav>
+
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <main class="app-main">
+
+      <!-- ============ 1. DASHBOARD VIEW (מרכז שליטה) ============ -->
+      <div class="view active" id="view-dashboard">
+        <div class="flex items-center justify-between flex-wrap gap-sm mb-md">
+          <div>
+            <h1 class="text-2xl font-bold" id="dashboard-month-title">דצמבר 2026</h1>
+            <div class="text-xs text-secondary">ארכיטקטורה מקומית (Local-First) • אפס תלות בענן חיצוני</div>
+          </div>
+
+          <div class="flex items-center flex-wrap gap-sm">
+            <div class="segmented-control" title="הפרדה אוטומטית בין מועד ביצוע העסקה למועד החיוב החודשי">
+              <button class="segmented-btn active" id="date-mode-tx">לפי מועד עסקה</button>
+              <button class="segmented-btn" id="date-mode-billing">לפי מועד חיוב</button>
+            </div>
+
+            <div class="flex gap-sm">
+              <button class="btn btn-sm" id="btn-prev-month">→ חודש קודם</button>
+              <button class="btn btn-sm" id="btn-curr-month">החודש</button>
+              <button class="btn btn-sm" id="btn-next-month">חודש הבא ←</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- First-Run Onboarding & Demo Banner -->
+        <div class="card mb-md hidden" id="onboarding-banner" style="border-color: var(--teal); background: var(--teal-light)">
+          <div class="flex items-center justify-between flex-wrap gap-md">
+            <div>
+              <h3 class="font-bold text-lg">👋 ברוך הבא למרכז השליטה הפיננסי העצמאי שלך</h3>
+              <p class="text-sm text-secondary mt-sm">
+                התחל בהגדרת סיסמת מאסטר לכספת, גרור דוח בנק/אשראי ישראלי, או טען מערך נתוני הדגמה ישראלי מלא (משק בית, אנומליות, מניות בת"א ובחו"ל, אופציות מעו"ף ויעדי חיסכון).
+              </p>
+            </div>
+            <div class="flex gap-sm flex-wrap">
+              <button class="btn btn-teal" id="btn-load-israeli-demo">🚀 טען הדגמה ישראלית מלאה</button>
+              <button class="btn btn-primary" id="btn-setup-vault-cta">🔐 הגדר סיסמת מאסטר לכספת</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Monthly Closing Ritual ("טקס סגירת חודש של 15 דקות" — PRD Section 5) -->
+        <div class="ritual-card" id="ritual-container">
+          <div class="flex items-center justify-between flex-wrap gap-sm">
+            <div>
+              <div class="font-bold">⏱️ טקס סגירת חודש (15 דקות לשליטה מלאה)</div>
+              <div class="text-xs text-secondary">סמן את השלבים שהשלמת החודש ליצירת הרגל פיננסי עקבי</div>
+            </div>
+            <span class="tag tag-info" id="ritual-progress-text">0 / 5 הושלמו</span>
+          </div>
+          <div class="ritual-steps" id="ritual-steps-list"></div>
+        </div>
+
+        <!-- Summary Stat Cards -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">הכנסות החודש</div>
+            <div class="stat-value income" id="stat-income">₪0.00</div>
+            <div class="stat-sub" id="stat-count">0 תנועות בחודש זה</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">הוצאות החודש</div>
+            <div class="stat-value expense" id="stat-expense">₪0.00</div>
+            <div class="stat-sub" id="stat-anomaly-badge">אין חריגות פתוחות</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">חיסכון חודשי נטו</div>
+            <div class="stat-value balance" id="stat-net">₪0.00</div>
+            <div class="stat-sub" id="stat-savings-rate">שיעור חיסכון: 0%</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">שווי תיק השקעות (בש"ח)</div>
+            <div class="stat-value balance" id="stat-portfolio-val">₪0.00</div>
+            <div class="stat-sub" id="stat-portfolio-sub">מניות בארץ, חו"ל ואופציות</div>
+          </div>
+        </div>
+
+        <!-- Charts Grid -->
+        <div class="grid-2 mb-md">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">התפלגות הוצאות לפי קטגוריה</h3>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-category-pie"></canvas>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">מגמת הכנסות מול הוצאות (6 חודשים)</h3>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-monthly-trend"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top Normalized Merchants -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">בתי העסק המובילים החודש (לאחר נרמול מותגים)</h3>
+              <div class="card-subtitle">איחוד אוטומטי של סניפים ושורות חיוב מבלבלות</div>
+            </div>
+            <button class="btn btn-sm" id="btn-goto-merchant-table">לטבלת ספקים שנתית ←</button>
+          </div>
+          <div id="top-merchants-list"></div>
+        </div>
+      </div>
+
+      <!-- ============ 2. TRANSACTIONS VIEW (תנועות) ============ -->
+      <div class="view" id="view-transactions">
+        <div class="flex items-center justify-between flex-wrap gap-sm mb-md">
+          <div>
+            <h2 class="text-2xl font-bold">יומן תנועות בנק ואשראי</h2>
+            <div class="text-xs text-secondary">תמיכה בדו-כיווניות (BiDi), מעקב תשלומים, ושער יציג בנק ישראל</div>
+          </div>
+          <div class="flex gap-sm">
+            <button class="btn btn-sm" id="btn-export-tx-csv">📤 ייצוא דוח CSV</button>
+            <button class="btn btn-primary btn-sm" id="btn-add-transaction">+ תנועה ידנית</button>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <div class="search-input-wrapper">
+            <span class="search-icon">🔍</span>
+            <input type="text" class="form-input" id="filter-search" placeholder="חיפוש לפי בית עסק, תיאור או חשבון...">
+          </div>
+          <select class="form-select" id="filter-type">
+            <option value="">כל הסוגים</option>
+            <option value="expense">הוצאות (חובה)</option>
+            <option value="income">הכנסות (זכות)</option>
+            <option value="transfer">העברות</option>
+          </select>
+          <select class="form-select" id="filter-category">
+            <option value="">כל הקטגוריות</option>
+          </select>
+          <input type="date" class="form-input" id="filter-date-start" title="מתאריך">
+          <input type="date" class="form-input" id="filter-date-end" title="עד תאריך">
+        </div>
+
+        <div class="table-container" id="transactions-table-container">
+          <table>
+            <thead>
+              <tr>
+                <th data-sort="date">מועד עסקה / חיוב</th>
+                <th data-sort="description">בית עסק (מנורמל) ופרטים</th>
+                <th data-sort="category">קטגוריה</th>
+                <th>חשבון / אמצעי</th>
+                <th data-sort="amount">סכום חיוב</th>
+                <th style="width:52px"></th>
+              </tr>
+            </thead>
+            <tbody id="transactions-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="flex items-center justify-between mt-md" id="transactions-pagination">
+          <span class="text-sm text-secondary" id="pagination-info"></span>
+          <div class="flex gap-sm">
+            <button class="btn btn-sm" id="btn-prev-page">→ הקודם</button>
+            <button class="btn btn-sm" id="btn-next-page">הבא ←</button>
+          </div>
+        </div>
+
+        <div class="empty-state hidden" id="transactions-empty">
+          <div class="empty-state-icon">📋</div>
+          <div class="empty-state-text">טרם הוזנו תנועות. ייבא קובץ אקסל / CSV מהבנק או חברת האשראי.</div>
+          <button class="btn btn-primary" id="btn-goto-import">מעבר למסך ייבוא תנועות</button>
+        </div>
+      </div>
+
+      <!-- ============ 3. IMPORT VIEW (ייבוא תנועות) ============ -->
+      <div class="view" id="view-import">
+        <div class="flex items-center justify-between flex-wrap gap-sm mb-md">
+          <div>
+            <h2 class="text-2xl font-bold">ייבוא דפי בנק וכרטיסי אשראי ישראליים</h2>
+            <div class="text-xs text-secondary">פענוח מקומי מנותק-רשת (Air-Gapped) • תמיכה ב-UTF-8 ו-Windows-1255 • מניעת כפילויות SHA-256</div>
+          </div>
+        </div>
+
+        <div class="wizard-steps" id="import-wizard-steps">
+          <div class="wizard-step active" data-step="1">
+            <span class="wizard-step-number">1</span>
+            <span class="wizard-step-label">בחירת קובץ</span>
+          </div>
+          <div class="wizard-connector"></div>
+          <div class="wizard-step" data-step="2">
+            <span class="wizard-step-number">2</span>
+            <span class="wizard-step-label">מיפוי עמודות</span>
+          </div>
+          <div class="wizard-connector"></div>
+          <div class="wizard-step" data-step="3">
+            <span class="wizard-step-number">3</span>
+            <span class="wizard-step-label">סינון כפילויות ואישור</span>
+          </div>
+        </div>
+
+        <!-- Step 1 -->
+        <div class="import-step" id="import-step-1">
+          <div class="drop-zone" id="drop-zone">
+            <div class="drop-zone-icon">📂</div>
+            <div class="drop-zone-text">גרור לכאן קובץ תנועות מהבנק או חברת האשראי</div>
+            <div class="drop-zone-hint">
+              תמיכה מלאה ב-CSV, XLS, XLSX מכל הבנקים (לאומי, הפועלים, דיסקונט, מזרחי-טפחות, הבינלאומי, וואן זירו) וחברות האשראי (כאל, מקס, ישראכרט)
+            </div>
+            <input type="file" id="file-input" accept=".csv,.tsv,.xls,.xlsx" class="hidden">
+            <div class="flex gap-sm flex-wrap justify-center mt-md">
+              <button class="btn btn-primary" id="btn-browse-file">בחר קובץ מהמחשב / נייד</button>
+              <button class="btn" id="btn-sample-bank">🧪 נסה דוח משק בית ישראלי לדוגמה</button>
+              <button class="btn" id="btn-sample-card">💳 נסה דוח כרטיס אשראי (תשלומים ומט"ח)</button>
+            </div>
+          </div>
+
+          <div class="card mt-lg" id="import-history-card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">היסטוריית קבצים שיובאו</h3>
+                <div class="card-subtitle">אפשרות לביטול מלא (Rollback) של כל ייבוא בלחיצת כפתור</div>
+              </div>
+            </div>
+            <div id="import-history-list"></div>
+          </div>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="import-step hidden" id="import-step-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">מיפוי עמודות אוטומטי</h3>
+                <div class="card-subtitle">זיהינו את מבנה הדוח אוטומטית — בדוק או עדכן במידת הצורך</div>
+              </div>
+              <span class="tag tag-info" id="detected-institution-badge">בנק ישראלי</span>
+            </div>
+
+            <div class="column-mapper" id="column-mapper">
+              <div class="form-group">
+                <label class="form-label">תאריך עסקה *</label>
+                <select class="form-select" id="map-date"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">תאריך חיוב חודשי (אופציונלי)</label>
+                <select class="form-select" id="map-billing-date"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">שם בית עסק / תיאור *</label>
+                <select class="form-select" id="map-description"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">סכום חיוב (עמודה בודדת)</label>
+                <select class="form-select" id="map-amount"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">חובה (הוצאה)</label>
+                <select class="form-select" id="map-debit"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">זכות (הכנסה)</label>
+                <select class="form-select" id="map-credit"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">סכום עסקה מקורי (לתשלומים/מט"ח)</label>
+                <select class="form-select" id="map-orig-amount"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">מטבע מקור</label>
+                <select class="form-select" id="map-currency"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">ענף / קטגוריה</label>
+                <select class="form-select" id="map-category"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">פירוט תשלומים / הערות</label>
+                <select class="form-select" id="map-installments"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">שעת עסקה</label>
+                <select class="form-select" id="map-time"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">פורמט תאריך</label>
+                <select class="form-select" id="map-date-format">
+                  <option value="auto">זיהוי אוטומטי</option>
+                  <option value="DD/MM/YYYY">DD/MM/YYYY (ישראל)</option>
+                  <option value="DD.MM.YYYY">DD.MM.YYYY</option>
+                  <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+                  <option value="MM/DD/YYYY">MM/DD/YYYY</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group mt-md">
+              <label class="form-label">שם החשבון / הכרטיס המשויך</label>
+              <input type="text" class="form-input" id="map-account" placeholder='לדוגמה: עו"ש לאומי, כרטיס מקס אינפיניטי'>
+            </div>
+
+            <h4 class="font-semibold mt-lg mb-sm">תצוגה מקדימה (5 שורות ראשונות מהקובץ)</h4>
+            <div class="preview-table-wrapper">
+              <table id="preview-table">
+                <thead><tr id="preview-thead-row"></tr></thead>
+                <tbody id="preview-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="flex justify-between mt-lg">
+              <button class="btn" id="btn-import-back-1">→ חזרה</button>
+              <button class="btn btn-primary" id="btn-import-next-2">המשך לבדיקת כפילויות ←</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="import-step hidden" id="import-step-3">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">סקירה וסינון כפילויות קריפטוגרפי (SHA-256)</h3>
+            </div>
+
+            <div class="stats-grid mb-md">
+              <div class="stat-card">
+                <div class="stat-label">סה"כ שורות בקובץ</div>
+                <div class="stat-value" id="review-total">0</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">תנועות חדשות לייבוא</div>
+                <div class="stat-value text-success" id="review-new">0</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">כפילויות שסוננו (SHA-256)</div>
+                <div class="stat-value text-warning" id="review-duplicates">0</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">סווגו אוטומטית</div>
+                <div class="stat-value" id="review-categorized">0</div>
+              </div>
+            </div>
+
+            <div id="review-duplicates-section" class="hidden mb-md">
+              <h4 class="font-semibold mb-sm">⚠️ תנועות חופפות שזוהו ככפילויות (סמן רק אם ברצונך לייבא בכל זאת)</h4>
+              <div class="preview-table-wrapper">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>ייבא?</th>
+                      <th>תאריך</th>
+                      <th>בית עסק</th>
+                      <th>סכום</th>
+                      <th>חתימת SHA-256</th>
+                    </tr>
+                  </thead>
+                  <tbody id="review-duplicates-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <h4 class="font-semibold mb-sm">תנועות מוכנות לקליטה לכספת</h4>
+            <div class="preview-table-wrapper" style="max-height:360px">
+              <table>
+                <thead>
+                  <tr>
+                    <th>מועד עסקה / חיוב</th>
+                    <th>בית עסק מנורמל</th>
+                    <th>קטגוריה</th>
+                    <th>תשלומים / מט"ח</th>
+                    <th>סכום</th>
+                  </tr>
+                </thead>
+                <tbody id="review-transactions-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="flex justify-between mt-lg">
+              <button class="btn" id="btn-import-back-2">→ חזרה למיפוי</button>
+              <button class="btn btn-primary btn-lg" id="btn-confirm-import">✅ קלוט תנועות לכספת</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 4. INSIGHTS & ANOMALIES VIEW (תובנות ואנומליות) ============ -->
+      <div class="view" id="view-insights">
+        <div class="flex items-center justify-between flex-wrap gap-sm mb-md">
+          <div>
+            <h2 class="text-2xl font-bold">תובנות, אנומליות ומאמן שיפור עצמי</h2>
+            <div class="text-xs text-secondary">סריקה אוטומטית של חיובים כפולים, התייקרויות שקטות, חריגות סטטיסטיות (2σ) ובתי עסק</div>
+          </div>
+        </div>
+
+        <!-- Self-Improvement Coach Card (PRD Section 3.ג) -->
+        <div class="card mb-md" id="coach-summary-card" style="border-inline-start: 4px solid var(--teal)">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">🏆 מאמן שיפור עצמי חודשי — תמונת מצב לשיפור</h3>
+              <div class="card-subtitle" id="coach-month-subtitle">סיכום חודשי ממוקד פעולה</div>
+            </div>
+            <span class="tag tag-success" id="coach-savings-badge">שיעור חיסכון: 0%</span>
+          </div>
+          <p class="text-sm font-semibold mb-md" id="coach-headline"></p>
+          <div class="grid-2">
+            <div>
+              <div class="text-xs font-bold text-secondary mb-sm">📈 3 הקטגוריות שצמחו הכי הרבה החודש:</div>
+              <div id="coach-top3-list"></div>
+            </div>
+            <div>
+              <div class="text-xs font-bold text-secondary mb-sm">💳 התחייבויות תשלומים עתידיות ושיעור חיסכון:</div>
+              <div id="coach-metrics-box"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4-Detector Anomaly Engine Card (PRD Section 3.א) -->
+        <div class="card mb-md" id="insights-alerts-card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">🚨 מנוע זיהוי הוצאות חשודות ואנומליות</h3>
+              <div class="card-subtitle">חיוב כפול • זינוק שקט במנוי קבוע • חריגה מעל 2 סטיות תקן (2σ) • שעות/מט"ח חריגים</div>
+            </div>
+            <div class="flex gap-sm flex-wrap" id="anomaly-counts-badges"></div>
+          </div>
+          <div id="insights-alerts-list"></div>
+          <div class="empty-state hidden" id="insights-alerts-empty">
+            <div class="empty-state-icon">✅</div>
+            <div class="empty-state-text">לא זוהו אנומליות או חיובים חשודים בחודש הנבחר!</div>
+          </div>
+        </div>
+
+        <!-- Merchant Cumulative Spend Table ("כמה אני משלם לכל אתר/חברה" — PRD Section 3.א) -->
+        <div class="card mb-md" id="merchant-spend-card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">🏪 תשלום לפי בית עסק ("כמה אני משלם לכל אתר/חברה")</h3>
+              <div class="card-subtitle">איחוד שמות מבלבלים (כגון APPLE.COM/BILL, AMZN MKTP, קופות חולים וביטוח) להוצאה חודשית ושנתית</div>
+            </div>
+            <input type="text" class="form-input" id="merchant-search-input" placeholder="סנן בית עסק..." style="max-width:220px">
+          </div>
+          <div class="table-container" style="max-height:420px">
+            <table>
+              <thead>
+                <tr>
+                  <th>בית עסק / מותג מאוחד</th>
+                  <th>קטגוריה</th>
+                  <th>החודש</th>
+                  <th>ממוצע חודשי</th>
+                  <th>מצטבר 12 חודשים / שנתי</th>
+                  <th>מס׳ חיובים</th>
+                  <th>סוג</th>
+                </tr>
+              </thead>
+              <tbody id="merchant-spend-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">🔁 מנויים והוראות קבע שזוהו</h3>
+            </div>
+            <div id="insights-subscriptions-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">✂️ הזדמנויות מובילות לצמצום הוצאות</h3>
+            </div>
+            <div id="insights-cut-suggestions"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 5. INVESTMENTS & OPTIONS VIEW (תיק השקעות) ============ -->
+      <div class="view" id="view-investments">
+        <div class="flex items-center justify-between flex-wrap gap-sm mb-md">
+          <div>
+            <h2 class="text-2xl font-bold">תיק השקעות, אופציות וסימולטור מס רווחי הון</h2>
+            <div class="text-xs text-secondary">בורסת ת"א (אגורות/שקלים) • ארה"ב ואירופה (USD/EUR) • אופציות מעו"ף וחו"ל • חישוב מדויק Decimal.js</div>
+          </div>
+
+          <div class="flex gap-sm flex-wrap items-center">
+            <div class="segmented-control" title="שיטת חישוב עלות ממוצעת ורווחי הון">
+              <button class="segmented-btn active" id="btn-method-fifo">FIFO (תקן מס ישראלי)</button>
+              <button class="segmented-btn" id="btn-method-wavg">ממוצע משוקלל</button>
+            </div>
+            <button class="btn btn-sm btn-primary" id="btn-refresh-quotes">🔄 רענן שערי שוק (אנונימי)</button>
+            <button class="btn btn-sm" id="btn-upload-quotes">📂 טען קובץ שערים ידני</button>
+            <input type="file" id="quotes-file-input" accept=".csv,.json" class="hidden">
+            <button class="btn btn-sm btn-ghost" id="btn-open-audit-log" title="יומן שקיפות Zero-Knowledge">🛡️ יומן רשת</button>
+          </div>
+        </div>
+
+        <!-- BOI Representative FX & CPI Strip -->
+        <div class="card mb-md" style="padding: 12px 18px">
+          <div class="flex items-center justify-between flex-wrap gap-md text-xs">
+            <div class="flex items-center gap-md flex-wrap">
+              <span class="font-bold">🏦 שערים יציגים (בנק ישראל) ומדד לחישוב ריאלי:</span>
+              <span>דולר יציג (<span class="bidi-ltr">USD/ILS</span>): <strong class="bidi-ltr" id="boi-usd-display">₪3.6500</strong></span>
+              <span>אירו יציג (<span class="bidi-ltr">EUR/ILS</span>): <strong class="bidi-ltr" id="boi-eur-display">₪3.9500</strong></span>
+              <span>מדד מחירים לצרכן: <strong class="bidi-ltr" id="cpi-display">108.4</strong></span>
+            </div>
+            <button class="btn btn-sm" id="btn-edit-fx-rates">✏️ עדכן שערים ידנית</button>
+          </div>
+        </div>
+
+        <!-- Portfolio KPIs -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">שווי שוק פוזיציות פתוחות</div>
+            <div class="stat-value balance" id="inv-stat-value">₪0.00</div>
+            <div class="stat-sub" id="inv-stat-cost">עלות מקורית: ₪0.00</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">רווח / הפסד לא-ממומש (נומינלי)</div>
+            <div class="stat-value" id="inv-stat-unrealized">₪0.00</div>
+            <div class="stat-sub" id="inv-stat-unrealized-real">רווח ריאלי חייב: ₪0.00</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">רווח ממומש נטו + דיבידנדים ואופציות</div>
+            <div class="stat-value" id="inv-stat-realized">₪0.00</div>
+            <div class="stat-sub" id="inv-stat-fees">עמלות ודמי ניהול: ₪0.00</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">תשואה משוקללת-זמן (TWR)</div>
+            <div class="stat-value balance" id="inv-stat-twr">0.00%</div>
+            <div class="stat-sub">מנטרל השפעת הפקדות ומשיכות</div>
+          </div>
+        </div>
+
+        <!-- Equities & Bonds Positions -->
+        <div class="card mb-md">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">📊 אחזקות מניות וניירות ערך (ישראל וחו"ל)</h3>
+              <div class="card-subtitle">תמיכה באגורות/שקלים בבורסת ת"א ובדולר/אירו בוול-סטריט ואירופה</div>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btn-add-stock-trade">+ הזן פעולה בנייר ערך</button>
+          </div>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>סימול ושם נייר</th>
+                  <th>בורסה / סיווג מס</th>
+                  <th>כמות</th>
+                  <th>מחיר עלות ממוצע</th>
+                  <th>שער נוכחי</th>
+                  <th>שווי שוק (בש"ח)</th>
+                  <th>רווח/הפסד לא-ממומש</th>
+                  <th>רווח ממומש + דיב׳</th>
+                </tr>
+              </thead>
+              <tbody id="stocks-positions-tbody"></tbody>
+            </table>
+          </div>
+
+          <details class="mt-md">
+            <summary class="text-xs font-bold text-secondary" style="cursor:pointer">📜 הצג היסטוריית עסקאות מניות, דיבידנדים ודמי ניהול מלאה</summary>
+            <div class="table-container mt-sm">
+              <table>
+                <thead>
+                  <tr>
+                    <th>תאריך</th>
+                    <th>פעולה</th>
+                    <th>סימול</th>
+                    <th>כמות</th>
+                    <th>שער ביצוע</th>
+                    <th>עמלה</th>
+                    <th>שער יציג</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="stocks-trades-tbody"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+
+        <!-- Options Ledger (ארה"ב ומעו"ף ת"א) -->
+        <div class="card mb-md">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">⚡ מודול אופציות (Options Ledger — ארה"ב ומעו"ף ת"א)</h3>
+              <div class="card-subtitle">תיעוד חוזי Call / Put (קנייה או כתיבה), מחיר מימוש, פקיעה, מכפיל חוזה וסטטוס סגירה</div>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btn-add-option-trade">+ הזן עסקת אופציות</button>
+          </div>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>נכס בסיס וחוזה</th>
+                  <th>כיוון / שוק</th>
+                  <th>כמות × מכפיל</th>
+                  <th>תאריך פקיעה (DTE)</th>
+                  <th>פרמיה פתוחה</th>
+                  <th>סטטוס סגירה</th>
+                  <th>רווח / הפסד (בש"ח)</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="options-ledger-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Israeli Capital Gains Tax Simulator (PRD Section 1.4) -->
+        <div class="card mb-md" style="border-inline-start: 4px solid var(--accent)">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">🧮 סימולטור מיסוי רווחי הון ישראלי וקיזוז הפסדים רעיוני</h3>
+              <div class="card-subtitle">25% מס ריאלי (בניכוי עליית מדד / שער יציג בנק ישראל) • 15% נומינלי באג"ח שקלי לא צמוד • תכנון מגן מס</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <div class="text-xs font-bold text-secondary mb-sm">בחר פוזיציות פתוחות לסימולציית מימוש:</div>
+              <div id="tax-sim-positions-list" style="max-height:240px; overflow-y:auto; padding:8px; border:1px solid var(--border-color); border-radius:var(--radius-sm)"></div>
+              <div class="form-group mt-md">
+                <label class="form-label">מגן מס / הפסד הון מועבר משנים או עסקאות קודמות (בש"ח)</label>
+                <input type="number" class="form-input" id="tax-sim-carryover" value="0" min="0" step="100">
+              </div>
+            </div>
+            <div id="tax-sim-results"></div>
+          </div>
+        </div>
+
+        <!-- Investment Decision Journal (6-Month Coach — PRD Section 3.ג) -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">📓 יומן החלטות השקעה (בחינת אסטרטגיה מול רגש לאחר 6 חודשים)</h3>
+              <div class="card-subtitle">תיעוד הסיבה לרכישת כל נייר ערך ומעקב חצי-שנתי לשיפור קבלת ההחלטות</div>
+            </div>
+          </div>
+          <div id="decision-journal-list"></div>
+        </div>
+      </div>
+
+      <!-- ============ 6. GOALS, GROWTH SIMULATOR & VAULT SYNC (יעדים וצמיחה) ============ -->
+      <div class="view" id="view-budgets">
+        <div class="flex items-center justify-between flex-wrap gap-sm mb-md">
+          <div>
+            <h2 class="text-2xl font-bold">דליי חיסכון, סימולטור צמיחה וסנכרון כספת</h2>
+            <div class="text-xs text-secondary">תכנון יעדים אישיים • מחשבון ריבית דריבית (+₪500 לחודש) • גיבוי מוצפן (.vault) בין מחשב לטלפון</div>
+          </div>
+        </div>
+
+        <!-- Encrypted `.vault` Cross-Device Sync Card (PRD Section 2.4 & 5.5) -->
+        <div class="card mb-md" style="background: linear-gradient(135deg, var(--teal-light), var(--bg-card)); border-color: var(--teal)">
+          <div class="flex items-center justify-between flex-wrap gap-md">
+            <div>
+              <h3 class="card-title">📲 גיבוי וניוד מוצפן מקצה לקצה בין מחשב לטלפון (<span class="bidi-ltr">.vault</span>)</h3>
+              <div class="text-xs text-secondary mt-sm">
+                ייצוא כל מסד הנתונים כקובץ מוצפן יחיד (<span class="bidi-ltr">Argon2id + AES-256-GCM</span>) להעברה בטוחה בכבל, דיסק-און-קי או ענן פרטי.
+              </div>
+            </div>
+            <div class="flex gap-sm flex-wrap">
+              <button class="btn btn-teal" id="btn-export-vault-main">🔐 ייצוא גיבוי מוצפן (.vault)</button>
+              <button class="btn" id="btn-import-vault-main">📂 ייבוא קובץ כספת (.vault)</button>
+              <input type="file" id="vault-file-input" accept=".vault,.json" class="hidden">
+            </div>
+          </div>
+        </div>
+
+        <!-- Dedicated Savings Buckets -->
+        <div class="card mb-md">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">🪣 דליי חיסכון ייעודיים</h3>
+              <div class="card-subtitle">קרן חירום, הון עצמי לדירה, חופשה ועצמאות כלכלית</div>
+            </div>
+            <button class="btn btn-sm btn-primary" id="btn-add-goal">+ יעד חיסכון חדש</button>
+          </div>
+          <div id="goals-list"></div>
+          <div class="empty-state hidden" id="goals-empty">
+            <div class="empty-state-icon">🏦</div>
+            <div class="empty-state-text">טרם הוגדרו דליי חיסכון. הוסף יעד אישי ובחן אותו בסימולטור הריבית דריבית!</div>
+          </div>
+        </div>
+
+        <!-- Compound Interest & +500 ILS Accelerator Simulator (PRD Section 3.ג) -->
+        <div class="card mb-md">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">🚀 סימולטור צמיחה וריבית דריבית — אפקט ה-+₪500 בחודש</h3>
+              <div class="card-subtitle">גלה בכמה חודשים מתקצר זמן ההגעה ליעד כשמגדילים את החיסכון החודשי</div>
+            </div>
+            <select class="form-select" id="sim-goal-select" style="max-width:240px">
+              <option value="">הזנה חופשית / בחר מתוך היעדים...</option>
+            </select>
+          </div>
+
+          <div class="form-row mb-md">
+            <div class="form-group">
+              <label class="form-label">סכום היעד (₪)</label>
+              <input type="number" class="form-input" id="sim-target" value="300000" step="5000" min="1000">
+            </div>
+            <div class="form-group">
+              <label class="form-label">סכום צבור נוכחי (₪)</label>
+              <input type="number" class="form-input" id="sim-current" value="65000" step="1000" min="0">
+            </div>
+            <div class="form-group">
+              <label class="form-label">הפקדה חודשית קיימת (₪)</label>
+              <input type="number" class="form-input" id="sim-monthly" value="2500" step="100" min="0">
+            </div>
+            <div class="form-group">
+              <label class="form-label">תשואה שנתית צפויה (%)</label>
+              <input type="number" class="form-input" id="sim-return" value="7.0" step="0.5" min="0" max="30">
+            </div>
+            <div class="form-group">
+              <label class="form-label">תוספת חיסכון חודשית להשוואה (₪)</label>
+              <input type="number" class="form-input" id="sim-extra" value="500" step="100" min="100">
+            </div>
+          </div>
+
+          <div class="stats-grid" id="sim-summary-cards"></div>
+
+          <div class="chart-container">
+            <canvas id="chart-compound-growth"></canvas>
+          </div>
+        </div>
+
+        <!-- Monthly Category Budgets -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">🎯 תקציבים חודשיים לפי קטגוריה</h3>
+              <div class="card-subtitle">בקרת תקרות הוצאה בזמן אמת</div>
+            </div>
+            <button class="btn btn-sm btn-primary" id="btn-add-budget">+ הגדר תקציב</button>
+          </div>
+          <div id="budgets-list"></div>
+          <div class="empty-state hidden" id="budgets-empty">
+            <div class="empty-state-icon">🎯</div>
+            <div class="empty-state-text">טרם הוגדרו תקציבים חודשיים לקטגוריות.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 7. USER GUIDE VIEW (מדריך שימוש למשתמש) ============ -->
+      <div class="view" id="view-guide">
+        <div class="flex items-center justify-between flex-wrap gap-sm mb-md">
+          <div>
+            <h2 class="text-2xl font-bold">📖 מדריך שימוש למשתמש — כספת הון</h2>
+            <div class="text-xs text-secondary">המערכת בנויה סביב הרגל חודשי קצר וברור ("טקס סגירת חודש" של 15 דקות) המייצר בהירות ושליטה מלאה</div>
+          </div>
+          <div class="flex gap-sm flex-wrap">
+            <button class="btn btn-teal btn-sm" id="guide-btn-demo">🚀 טען הדגמה ישראלית מלאה</button>
+            <button class="btn btn-primary btn-sm" id="guide-btn-vault">🔐 הגדר סיסמת מאסטר</button>
+          </div>
+        </div>
+
+        <!-- 5-Step Monthly Ritual Guide (PRD Section 5) -->
+        <div class="card mb-md" style="border-inline-start: 4px solid var(--accent)">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">⏱️ טקס סגירת חודש ב-15 דקות (5 צעדים פשוטים)</h3>
+              <div class="card-subtitle">מדריך העבודה החודשי המומלץ לשליטה בהוצאות, בהשקעות ובחיסכון</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="anomaly-item" style="border-inline-start-color: var(--accent)">
+              <div style="font-size:1.4rem">1️⃣</div>
+              <div class="flex-1">
+                <div class="font-bold text-sm">הקמה ראשונית ואבטחת הכספת</div>
+                <p class="text-xs text-secondary mt-sm">
+                  בהפעלה הראשונה במחשב או בנייד, בחר סיסמת מאסטר חזקה ליצירת קובץ הכספת המקומי (<span class="bidi-ltr">Argon2id + AES-256-GCM</span>). מומלץ להפעיל פתיחה ביומטרית (טביעת אצבע / זיהוי פנים) לנוחות יומיומית.
+                </p>
+                <button class="btn btn-sm mt-sm" data-guide-action="vault">לפתיחת הגדרות כספת ←</button>
+              </div>
+            </div>
+
+            <div class="anomaly-item" style="border-inline-start-color: var(--accent)">
+              <div style="font-size:1.4rem">2️⃣</div>
+              <div class="flex-1">
+                <div class="font-bold text-sm">טעינת הוצאות חודשית (פעם בחודש)</div>
+                <p class="text-xs text-secondary mt-sm">
+                  היכנס לאתר הבנק (לאומי, הפועלים, דיסקונט, מזרחי, הבינלאומי, וואן זירו) וחברות האשראי (כאל, מקס, ישראכרט), הורד קובץ <span class="bidi-ltr">CSV / Excel</span> וגרור למסך "ייבוא תנועות". המערכת תמפה עמודות, תסנן כפילויות (<span class="bidi-ltr">SHA-256</span>) ותפריד מועד עסקה ממועד חיוב.
+                </p>
+                <button class="btn btn-sm mt-sm" data-guide-nav="import">למסך ייבוא תנועות ←</button>
+              </div>
+            </div>
+
+            <div class="anomaly-item" style="border-inline-start-color: var(--warning)">
+              <div style="font-size:1.4rem">3️⃣</div>
+              <div class="flex-1">
+                <div class="font-bold text-sm">בדיקת התראות, אנומליות ושיפור הרגלים</div>
+                <p class="text-xs text-secondary mt-sm">
+                  עבור ללשונית "תובנות ואנומליות". סקור חיובים שסומנו כחשודים (חיוב כפול, זינוק שקט במנוי קבוע, חריגה מעל 2 סטיות תקן, שעות לילה/מט"ח לא מוכר), ובדוק את טבלת "תשלום לפי בית עסק" לזיהוי מנויים מיותרים.
+                </p>
+                <button class="btn btn-sm mt-sm" data-guide-nav="insights">למסך תובנות ואנומליות ←</button>
+              </div>
+            </div>
+
+            <div class="anomaly-item" style="border-inline-start-color: var(--teal)">
+              <div style="font-size:1.4rem">4️⃣</div>
+              <div class="flex-1">
+                <div class="font-bold text-sm">עדכון תיק השקעות, אופציות ומיסוי</div>
+                <p class="text-xs text-secondary mt-sm">
+                  בכל פעולה בברוקר או בבנק, הזן אותה בלשונית "תיק השקעות" (ת"א באגורות/ש"ח, חו"ל בדולר/אירו, ואופציות מעו"ף/ארה"ב) והוסף משפט קצר ביומן ההחלטות לבחינה לאחר חצי שנה. השתמש בסימולטור המס (25% ריאלי / 15% נומינלי) לפני מימוש.
+                </p>
+                <button class="btn btn-sm mt-sm" data-guide-nav="investments">למסך תיק השקעות ←</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="anomaly-item mt-sm" style="border-inline-start-color: var(--success)">
+            <div style="font-size:1.4rem">5️⃣</div>
+            <div class="flex-1">
+              <div class="font-bold text-sm">מעקב יעדי חיסכון וסנכרון מוצפן בין מכשירים (<span class="bidi-ltr">.vault</span>)</div>
+              <p class="text-xs text-secondary mt-sm">
+                הגדר את דליי החיסכון שלך במסך "יעדים וצמיחה" ובדוק בסימולטור כיצד הגדלת החיסכון החודשי ב-₪500 מקצרת את זמן ההגעה ליעד. בסיום, לחץ על "ייצוא גיבוי מוצפן (.vault)" כדי להעביר עותק מאובטח לטלפון הנייד או למחשב השני.
+              </p>
+              <button class="btn btn-sm mt-sm" data-guide-nav="budgets">למסך יעדים וצמיחה ←</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Zero-Trust & Architecture Reference -->
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">🛡️ פרטיות Zero-Trust ו-4 ערוצי ההזנה</h3>
+            </div>
+            <ul class="text-xs" style="padding-inline-start:18px; line-height:1.9">
+              <li><strong>ייבוא דפי בנק (Air-Gapped):</strong> כל קובץ אקסל או CSV מפוענח מקומית בזיכרון המכשיר בלבד. שום נתון פיננסי לא עולה לענן.</li>
+              <li><strong>שואב שערים אנונימי (Zero-Knowledge):</strong> בעת לחיצה על "רענן שערי שוק", נשלחת אך ורק רשימת סימולים ציבוריים מעורבלת (<span class="bidi-ltr">TEVA.TA, AAPL</span>) — ללא כמויות, ללא יתרות וללא פרטים מזהים.</li>
+              <li><strong>מצב כספת סגורה (אופליין מוחלט):</strong> לחץ על הכפתור העליון "כספת סגורה" כדי לחסום לחלוטין כל גישת רשת, וטען שערי שוק ידנית מקובץ CSV/JSON (קובץ לדוגמה: <span class="bidi-ltr">sample_market_quotes.csv</span>).</li>
+              <li><strong>סנכרון <span class="bidi-ltr">.vault</span>:</strong> קובץ גיבוי מוצפן מקצה לקצה בסיסמת המאסטר ובמפתח <span class="bidi-ltr">Argon2id + AES-256-GCM</span>.</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">💡 טיפים מתקדמים למשתמש הישראלי</h3>
+            </div>
+            <ul class="text-xs" style="padding-inline-start:18px; line-height:1.9">
+              <li><strong>תאריך עסקה מול תאריך חיוב:</strong> במרכז השליטה ניתן לעבור בלחיצה בין תצוגה לפי מועד ביצוע העסקה לבין מועד החיוב החודשי בכרטיס האשראי.</li>
+              <li><strong>שיטות עלות ומיסוי:</strong> בתיק ההשקעות ניתן לעבור בין <strong>FIFO</strong> (תקן מס הכנסה בישראל) לבין <strong>ממוצע משוקלל</strong>, ולשמור שער יציג של בנק ישראל ומדד בכל עסקה.</li>
+              <li><strong>קיזוז הפסדים רעיוני:</strong> לפני מכירת מניה ברווח, סמן בסימולטור המס גם פוזיציה בהפסד כדי לראות כמה מס רווחי הון (25% / 15%) ניתן לחסוך.</li>
+              <li><strong>סוויטת בדיקות אוטומטית:</strong> ניתן לאמת בכל עת את כל החישובים והקריפטוגרפיה דרך <a href="tests.html" target="_blank">דף הבדיקות האוטומטיות</a>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Vault Security Setup / Management Modal -->
+  <div class="modal-overlay" id="modal-vault-setup">
+    <div class="modal" style="max-width:500px">
+      <div class="modal-header">
+        <h3 class="modal-title">🔐 הקמה ואבטחת הכספת המקומית</h3>
+        <button class="btn btn-ghost btn-icon modal-close" data-modal="modal-vault-setup">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="text-sm text-secondary mb-md">
+          בחר סיסמת מאסטר חזקה להצפנת הכספת המקומית (<span class="bidi-ltr">Argon2id + AES-256-GCM</span>). הסיסמה אינה נשמרת בשום שרת — שמור אותה היטב.
+        </p>
+
+        <div class="form-group">
+          <label class="form-label">סיסמת מאסטר חדשה</label>
+          <input type="password" class="form-input" id="setup-vault-pwd" placeholder="לפחות 8 תווים, אותיות ומספרים">
+          <div class="progress-bar mt-sm">
+            <div class="progress-fill" id="pwd-strength-bar" style="width:0%"></div>
+          </div>
+          <div class="text-xs text-secondary mt-sm" id="pwd-strength-label">חוזק סיסמה: טרם הוזנה</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">אימות סיסמת מאסטר</label>
+          <input type="password" class="form-input" id="setup-vault-pwd-confirm" placeholder="הקלד שוב את סיסמת המאסטר">
+        </div>
+
+        <div class="flex flex-col gap-sm mt-md" id="biometric-setup-box">
+          <button class="btn btn-block" id="btn-register-biometric">🫆 הפעל פתיחה ביומטרית (טביעת אצבע / זיהוי פנים)</button>
+          <button class="btn btn-block hidden" id="btn-lock-vault-now">🔒 נעל כספת כעת</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn modal-close" data-modal="modal-vault-setup">סגור</button>
+        <button class="btn btn-primary" id="btn-save-vault-pwd">🛡️ שמור והצפן כספת</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Encrypted `.vault` Password Prompt Modal -->
+  <div class="modal-overlay" id="modal-vault-transfer">
+    <div class="modal" style="max-width:460px">
+      <div class="modal-header">
+        <h3 class="modal-title" id="vault-transfer-title">🔐 הצפנת קובץ כספת (.vault)</h3>
+        <button class="btn btn-ghost btn-icon modal-close" data-modal="modal-vault-transfer">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="vault-transfer-mode" value="export">
+        <p class="text-sm text-secondary mb-md" id="vault-transfer-desc">
+          הזן סיסמת מאסטר לגזירת מפתח ההצפנה (Argon2id) ואימות שלמות הקובץ (AES-256-GCM).
+        </p>
+        <div class="form-group">
+          <label class="form-label">סיסמת קובץ ה-.vault</label>
+          <input type="password" class="form-input" id="vault-transfer-pwd" placeholder="סיסמת מאסטר...">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn modal-close" data-modal="modal-vault-transfer">ביטול</button>
+        <button class="btn btn-primary" id="btn-confirm-vault-transfer">אישור והמשך</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Transaction Edit Modal -->
+  <div class="modal-overlay" id="modal-transaction">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-transaction-title">עריכת תנועה</h3>
+        <button class="btn btn-ghost btn-icon modal-close" data-modal="modal-transaction">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="edit-tx-id">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">תאריך עסקה</label>
+            <input type="date" class="form-input" id="edit-tx-date">
+          </div>
+          <div class="form-group">
+            <label class="form-label">תאריך חיוב חודשי</label>
+            <input type="date" class="form-input" id="edit-tx-billing-date">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">שם בית עסק / תיאור</label>
+          <input type="text" class="form-input" id="edit-tx-description">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">סכום חיוב בש"ח (₪)</label>
+            <input type="number" class="form-input" id="edit-tx-amount" step="0.01" min="0">
+          </div>
+          <div class="form-group">
+            <label class="form-label">סוג תנועה</label>
+            <select class="form-select" id="edit-tx-type">
+              <option value="expense">הוצאה (חובה)</option>
+              <option value="income">הכנסה (זכות)</option>
+              <option value="transfer">העברה</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">מטבע מקור</label>
+            <select class="form-select" id="edit-tx-orig-currency">
+              <option value="ILS">₪ שקל חדש (ILS)</option>
+              <option value="USD">$ דולר ארה"ב (USD)</option>
+              <option value="EUR">€ אירו (EUR)</option>
+              <option value="GBP">£ ליש"ט (GBP)</option>
+              <option value="TRY">₺ לירה טורקית (TRY)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">שער יציג במועד העסקה</label>
+            <input type="number" class="form-input" id="edit-tx-boi-rate" step="0.0001" value="1">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">קטגוריה</label>
+            <select class="form-select" id="edit-tx-category"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">חשבון / כרטיס</label>
+            <input type="text" class="form-input" id="edit-tx-account" placeholder='עו"ש / מקס / כאל'>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">תשלום נוכחי (אופציונלי)</label>
+            <input type="number" class="form-input" id="edit-tx-inst-curr" min="1" max="60" placeholder="למשל 2">
+          </div>
+          <div class="form-group">
+            <label class="form-label">מתוך סה"כ תשלומים</label>
+            <input type="number" class="form-input" id="edit-tx-inst-total" min="1" max="60" placeholder="למשל 6">
+          </div>
+          <div class="form-group">
+            <label class="form-label">שעת עסקה</label>
+            <input type="time" class="form-input" id="edit-tx-time">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">הערות אישיות (מוצפנות בכספת)</label>
+          <textarea class="form-input" id="edit-tx-notes" rows="2"></textarea>
+        </div>
+        <div class="flex items-center gap-sm">
+          <input type="checkbox" id="edit-tx-flagged">
+          <label for="edit-tx-flagged" class="text-sm">סמן כעסקה חשודה לבירור</label>
+        </div>
+        <div class="flex items-center gap-sm mt-sm">
+          <input type="checkbox" id="edit-tx-exclude">
+          <label for="edit-tx-exclude" class="text-sm">החרג מחישוב סך ההוצאות (העברה פנימית / החזר)</label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-danger" id="btn-delete-tx">🗑️ מחק</button>
+        <div class="flex-1"></div>
+        <button class="btn modal-close" data-modal="modal-transaction">ביטול</button>
+        <button class="btn btn-primary" id="btn-save-tx">שמור תנועה</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stock / Bond Trade Modal -->
+  <div class="modal-overlay" id="modal-stock-trade">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title">📈 הזנת פעולה בנייר ערך (ישראל וחו"ל)</h3>
+        <button class="btn btn-ghost btn-icon modal-close" data-modal="modal-stock-trade">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">סוג פעולה</label>
+            <select class="form-select" id="st-action">
+              <option value="BUY">קנייה (BUY)</option>
+              <option value="SELL">מכירה (SELL)</option>
+              <option value="DIVIDEND">דיבידנד במזומן (DIVIDEND)</option>
+              <option value="BONUS">מניות הטבה / פיצול (BONUS)</option>
+              <option value="MGMT_FEE">דמי ניהול תקופתיים (MGMT FEE)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">בורסה / שוק</label>
+            <select class="form-select" id="st-market">
+              <option value="TASE">בורסת ת"א (TASE)</option>
+              <option value="US">ארה"ב (NYSE / NASDAQ)</option>
+              <option value="EU">אירופה (EUR)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">סיווג מיסוי ישראלי</label>
+            <select class="form-select" id="st-asset-class">
+              <option value="STOCK">מניה / קרן סל (25% ריאלי)</option>
+              <option value="BOND_LINKED">אג"ח צמוד מדד/מט"ח (25% ריאלי)</option>
+              <option value="BOND_UNLINKED">אג"ח שקלי לא צמוד / מק"מ (15% נומינלי)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">סימול (למשל TEVA.TA / AAPL)</label>
+            <input type="text" class="form-input bidi-ltr" id="st-symbol" placeholder="TEVA.TA">
+          </div>
+          <div class="form-group">
+            <label class="form-label">שם חברה / נייר בעברית</label>
+            <input type="text" class="form-input" id="st-name-he" placeholder="טבע תעשיות פרמצבטיות">
+          </div>
+          <div class="form-group">
+            <label class="form-label">תאריך ביצוע</label>
+            <input type="date" class="form-input" id="st-date">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">כמות יחידות</label>
+            <input type="number" class="form-input" id="st-qty" step="any" min="0" placeholder="100">
+          </div>
+          <div class="form-group">
+            <label class="form-label">שער ביצוע / סכום</label>
+            <input type="number" class="form-input" id="st-price" step="any" min="0" placeholder="6420">
+          </div>
+          <div class="form-group">
+            <label class="form-label">יחידת תמחור</label>
+            <select class="form-select" id="st-price-unit">
+              <option value="AGOROT">אגורות (בורסת ת"א)</option>
+              <option value="ILS">שקלים (₪ ILS)</option>
+              <option value="USD">דולר ($ USD)</option>
+              <option value="EUR">אירו (€ EUR)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">עמלת קנייה/מכירה (במטבע הנייר)</label>
+            <input type="number" class="form-input" id="st-commission" step="0.01" min="0" value="0">
+          </div>
+          <div class="form-group">
+            <label class="form-label">שער יציג בנק ישראל במועד העסקה</label>
+            <input type="number" class="form-input" id="st-boi-rate" step="0.0001" value="1">
+          </div>
+          <div class="form-group">
+            <label class="form-label">מדד מחירים במועד העסקה</label>
+            <input type="number" class="form-input" id="st-cpi" step="0.1" value="108.4">
+          </div>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border-color); margin:12px 0">
+
+        <div class="form-row">
+          <div class="form-group" style="grid-column: span 2">
+            <label class="form-label">📓 יומן החלטות השקעה: מדוע ביצעת פעולה זו? (ייבדק בעוד 6 חודשים)</label>
+            <input type="text" class="form-input" id="st-thesis" placeholder="לדוגמה: תמחור חסר ביחס לתזרים חופשי, השקעה לטווח ארוך לפי אסטרטגיה...">
+          </div>
+          <div class="form-group">
+            <label class="form-label">סיווג מניע החלטה</label>
+            <select class="form-select" id="st-emotion">
+              <option value="strategy">🎯 אסטרטגיה סדורה / תוכנית קבועה</option>
+              <option value="value">📊 ניתוח פונדמנטלי / ערך</option>
+              <option value="index">🌐 פיזור מדדי פסיבי</option>
+              <option value="intuition">💡 תחושת בטן / המלצה</option>
+              <option value="fomo">🔥 רגש / FOMO / כותרות</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn modal-close" data-modal="modal-stock-trade">ביטול</button>
+        <button class="btn btn-primary" id="btn-save-stock-trade">שמור פעולה בתיק</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Options Ledger Modal -->
+  <div class="modal-overlay" id="modal-option-trade">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-option-title">⚡ תיעוד חוזה אופציות (ארה"ב / מעו"ף ת"א)</h3>
+        <button class="btn btn-ghost btn-icon modal-close" data-modal="modal-option-trade">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="opt-id">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">שוק אופציות</label>
+            <select class="form-select" id="opt-market">
+              <option value="TASE_MAOF">מעו"ף — בורסת ת"א (₪ ILS)</option>
+              <option value="US">ארה"ב — OCC / CBOE ($ USD)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">סוג אופציה</label>
+            <select class="form-select" id="opt-type">
+              <option value="CALL">Call (אופציית רכש)</option>
+              <option value="PUT">Put (אופציית מכר)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">כיוון פעולה</label>
+            <select class="form-select" id="opt-side">
+              <option value="BUY">קנייה (Long — תשלום פרמיה)</option>
+              <option value="WRITE">כתיבה (Short — קבלת פרמיה)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">סימול נכס בסיס (למשל TA35 / SPY)</label>
+            <input type="text" class="form-input bidi-ltr" id="opt-underlying" placeholder="TA35">
+          </div>
+          <div class="form-group">
+            <label class="form-label">מחיר מימוש (Strike)</label>
+            <input type="number" class="form-input" id="opt-strike" step="any" min="0" placeholder="2350">
+          </div>
+          <div class="form-group">
+            <label class="form-label">תאריך פקיעה (Expiration)</label>
+            <input type="date" class="form-input" id="opt-expiration">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">כמות חוזים</label>
+            <input type="number" class="form-input" id="opt-contracts" step="1" min="1" value="1">
+          </div>
+          <div class="form-group">
+            <label class="form-label">מכפיל חוזה (Multiplier)</label>
+            <input type="number" class="form-input" id="opt-multiplier" step="1" min="1" value="100">
+          </div>
+          <div class="form-group">
+            <label class="form-label">פרמיה ליחידת בסיס</label>
+            <input type="number" class="form-input" id="opt-premium" step="any" min="0" placeholder="14.50">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">תאריך פתיחה</label>
+            <input type="date" class="form-input" id="opt-open-date">
+          </div>
+          <div class="form-group">
+            <label class="form-label">עמלת פתיחה</label>
+            <input type="number" class="form-input" id="opt-commission" step="0.01" min="0" value="0">
+          </div>
+          <div class="form-group">
+            <label class="form-label">שער יציג במועד הפתיחה</label>
+            <input type="number" class="form-input" id="opt-boi-rate" step="0.0001" value="1">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">סטטוס פוזיציה</label>
+            <select class="form-select" id="opt-status">
+              <option value="OPEN">פתוחה (Open)</option>
+              <option value="EXPIRED">פקיעה ללא שווי (Expired)</option>
+              <option value="CLOSED_EARLY">סגירה מוקדמת (Closed Early)</option>
+              <option value="EXERCISED">מימוש (Exercised / Assigned)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">פרמיית סגירה ליחידה (בסגירה/מימוש)</label>
+            <input type="number" class="form-input" id="opt-close-premium" step="any" min="0" value="0">
+          </div>
+          <div class="form-group">
+            <label class="form-label">עמלת סגירה</label>
+            <input type="number" class="form-input" id="opt-close-comm" step="0.01" min="0" value="0">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">נימוק אסטרטגי ביומן ההחלטות (למשל גידור תיק / Covered Call)</label>
+          <input type="text" class="form-input" id="opt-thesis" placeholder="כתיבת Call מכוסה כנגד אחזקת נכס בסיס...">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-danger hidden" id="btn-delete-option">🗑️ מחק חוזה</button>
+        <div class="flex-1"></div>
+        <button class="btn modal-close" data-modal="modal-option-trade">ביטול</button>
+        <button class="btn btn-primary" id="btn-save-option-trade">שמור חוזה אופציות</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Zero-Knowledge Network Audit Modal -->
+  <div class="modal-overlay" id="modal-audit-log">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title">🛡️ יומן שקיפות רשת (Zero-Knowledge Outbound Worker)</h3>
+        <button class="btn btn-ghost btn-icon modal-close" data-modal="modal-audit-log">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="text-xs text-secondary mb-md">
+          כאן מתועדת כל פנייה של שואב השערים האנונימי. שים לב: אף פרט מזהה, כמות יחידות או יתרה כספית אינם נשלחים החוצה — אך ורק רשימת סימולים ציבוריים.
+        </p>
+        <div id="audit-log-list" style="max-height:360px; overflow-y:auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Budget Edit Modal -->
+  <div class="modal-overlay" id="modal-budget">
+    <div class="modal" style="max-width:440px">
+      <div class="modal-header">
+        <h3 class="modal-title">הגדרת תקציב חודשי</h3>
+        <button class="btn btn-ghost btn-icon modal-close" data-modal="modal-budget">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="edit-budget-id">
+        <div class="form-group">
+          <label class="form-label">קטגוריה</label>
+          <select class="form-select" id="edit-budget-category"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">תקרה חודשית (₪)</label>
+          <input type="number" class="form-input" id="edit-budget-limit" step="50" min="0" placeholder="לדוגמה: 3500">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn modal-close" data-modal="modal-budget">ביטול</button>
+        <button class="btn btn-primary" id="btn-save-budget">שמור תקציב</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Goal (Savings Bucket) Modal -->
+  <div class="modal-overlay" id="modal-goal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-goal-title">הגדרת דלי חיסכון ייעודי</h3>
+        <button class="btn btn-ghost btn-icon modal-close" data-modal="modal-goal">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="edit-goal-id">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">סוג יעד (תבנית מהירה)</label>
+            <select class="form-select" id="edit-goal-template">
+              <option value="emergency">🛟 קרן חירום (3–6 חודשי מחיה)</option>
+              <option value="apartment">🏠 הון עצמי לדירה</option>
+              <option value="vacation">✈️ חופשה משפחתית</option>
+              <option value="fire">🌅 עצמאות כלכלית (FIRE)</option>
+              <option value="custom">🎯 יעד מותאם אישית</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">שם היעד</label>
+            <input type="text" class="form-input" id="edit-goal-name" placeholder="לדוגמה: הון עצמי לדירה">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">סכום יעד (₪)</label>
+            <input type="number" class="form-input" id="edit-goal-target" step="1000" min="0">
+          </div>
+          <div class="form-group">
+            <label class="form-label">סכום צבור כיום (₪)</label>
+            <input type="number" class="form-input" id="edit-goal-current" step="500" min="0" value="0">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">הפקדה חודשית מתוכננת (₪)</label>
+            <input type="number" class="form-input" id="edit-goal-monthly" step="100" min="0" value="1500">
+          </div>
+          <div class="form-group">
+            <label class="form-label">תשואה שנתית משוערת (%)</label>
+            <input type="number" class="form-input" id="edit-goal-return" step="0.5" min="0" value="6.0">
+          </div>
+          <div class="form-group">
+            <label class="form-label">תאריך יעד רצוי (אופציונלי)</label>
+            <input type="date" class="form-input" id="edit-goal-deadline">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-danger hidden" id="btn-delete-goal">🗑️ מחק יעד</button>
+        <div class="flex-1"></div>
+        <button class="btn modal-close" data-modal="modal-goal">ביטול</button>
+        <button class="btn btn-primary" id="btn-save-goal">שמור דלי חיסכון</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-overlay" id="modal-settings">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title">⚙️ הגדרות מערכת וכספת</h3>
+        <button class="btn btn-ghost btn-icon modal-close" data-modal="modal-settings">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">מטבע תצוגה ראשי</label>
+            <select class="form-select" id="setting-currency">
+              <option value="ILS" selected>₪ — שקל חדש (ILS)</option>
+              <option value="USD">$ — דולר ארה"ב (USD)</option>
+              <option value="EUR">€ — אירו (EUR)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">ערכת נושא</label>
+            <select class="form-select" id="setting-theme">
+              <option value="light">בהירה (Light)</option>
+              <option value="dark">כהה (Dark)</option>
+              <option value="auto">לפי הגדרות מערכת ההפעלה</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">יום תחילת חודש תקציבי</label>
+            <input type="number" class="form-input" id="setting-month-start" min="1" max="28" value="1">
+          </div>
+        </div>
+
+        <hr style="border:none;border-top:1px solid var(--border-color);margin:var(--space-md) 0">
+
+        <h4 class="font-semibold mb-sm">🔐 גיבוי מוצפן, ניוד ונתוני הדגמה</h4>
+        <div class="flex flex-col gap-sm">
+          <button class="btn btn-teal btn-block" id="btn-export-vault-settings">🔐 ייצוא קובץ כספת מוצפן (.vault — Argon2id + AES-256)</button>
+          <button class="btn btn-block" id="btn-import-vault-settings">📲 ייבוא קובץ כספת מוצפן (.vault)</button>
+          <button class="btn btn-block" id="btn-export-backup">💾 ייצוא גיבוי JSON לא מוצפן (לפיתוח/בדיקה)</button>
+          <button class="btn btn-block" id="btn-import-backup">📂 ייבוא גיבוי JSON</button>
+          <input type="file" id="backup-file-input" accept=".json" class="hidden">
+          <button class="btn btn-block" id="btn-seed-demo-settings">🚀 טען נתוני הדגמה ישראליים מלאים</button>
+          <button class="btn btn-block btn-danger" id="btn-clear-data">🗑️ איפוס ומחיקת כל הנתונים מהמכשיר</button>
+        </div>
+
+        <hr style="border:none;border-top:1px solid var(--border-color);margin:var(--space-md) 0">
+
+        <div class="form-row">
+          <button class="btn btn-block" id="btn-manage-rules">📝 ניהול כללי סיווג אוטומטיים</button>
+          <button class="btn btn-block" id="btn-manage-categories">🏷️ ניהול קטגוריות</button>
+        </div>
+        <button class="btn btn-block mt-sm" id="btn-load-default-rules">🇮🇱 טען כללי סיווג לבתי עסק בישראל</button>
+
+        <hr style="border:none;border-top:1px solid var(--border-color);margin:var(--space-md) 0">
+
+        <a href="tests.html" target="_blank" class="btn btn-block" style="text-decoration:none">🧪 הרץ חבילת בדיקות אוטומטיות (Automated Test Suite)</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rules Manager Modal -->
+  <div class="modal-overlay" id="modal-rules">
+    <div class="modal" style="max-width:740px">
+      <div class="modal-header">
+        <h3 class="modal-title">📝 כללי סיווג אוטומטיים לבתי עסק</h3>
+        <button class="btn btn-ghost btn-icon modal-close" data-modal="modal-rules">✕</button>
+      </div>
+      <div class="modal-body">
+        <button class="btn btn-primary btn-sm mb-md" id="btn-add-rule">+ הוסף כלל סיווג</button>
+        <div class="table-container" style="max-height:420px">
+          <table>
+            <thead>
+              <tr>
+                <th>עדיפות</th>
+                <th>שדה</th>
+                <th>תנאי</th>
+                <th>מילת מפתח</th>
+                <th>קטגוריית יעד</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="rules-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Category Manager Modal -->
+  <div class="modal-overlay" id="modal-categories">
+    <div class="modal" style="max-width:540px">
+      <div class="modal-header">
+        <h3 class="modal-title">🏷️ ניהול קטגוריות הכנסה והוצאה</h3>
+        <button class="btn btn-ghost btn-icon modal-close" data-modal="modal-categories">✕</button>
+      </div>
+      <div class="modal-body">
+        <button class="btn btn-primary btn-sm mb-md" id="btn-add-category">+ קטגוריה חדשה</button>
+        <div id="categories-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- ==================== SCRIPTS ==================== -->
+  <!-- Vendored offline libraries -->
+  <script src="vendor/decimal.js"></script>
+  <script src="vendor/dexie.min.js"></script>
+  <script src="vendor/xlsx.full.min.js"></script>
+  <script src="vendor/chart.umd.min.js"></script>
+
+  <!-- Core Platform Modules -->
+  <script src="js/money.js"></script>
+  <script src="js/tauri-bridge.js"></script>
+  <script src="js/vault.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/parser.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/investments.js"></script>
+  <script src="js/app.js"></script>
+
+  <!-- Offline PWA Service Worker -->
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

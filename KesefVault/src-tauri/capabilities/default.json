@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Zero-Trust capability permissions for Local Vault & Anonymous Quote Worker only",
+  "windows": ["main"],
+  "permissions": [
+    "core:default"
+  ]
+}
