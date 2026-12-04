@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🧪 כספת הון — סוויטת בדיקות אוטומטיות מקיפה</title>
+  <link rel="stylesheet" href="css/main.css">
+  <style>
+    body {
+      padding: var(--space-xl) var(--space-md);
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    .test-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: var(--space-lg);
+      flex-wrap: wrap;
+      gap: var(--space-md);
+    }
+    .test-suite-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      margin-bottom: var(--space-md);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+    .test-suite-header {
+      padding: var(--space-md);
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+    }
+    .test-item {
+      padding: 10px var(--space-md);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      font-size: var(--text-sm);
+    }
+    .test-item:last-child { border-bottom: none; }
+    .test-pass { color: var(--success); font-weight: 700; }
+    .test-fail { color: var(--danger); font-weight: 700; }
+    .test-error-msg {
+      margin-top: 4px;
+      font-size: var(--text-xs);
+      color: var(--danger);
+      font-family: var(--font-mono);
+      background: var(--danger-light);
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      direction: ltr;
+      text-align: left;
+    }
+  </style>
+</head>
+<body>
+  <div class="test-header">
+    <div>
+      <h1 class="text-2xl font-bold">🧪 סוויטת בדיקות אימות אוטומטית — כספת הון</h1>
+      <div class="text-sm text-secondary">
+        אימות מלא של Decimal.js, קריפטוגרפיית Argon2id + AES-256-GCM + SHA-256, מפענחי בנקים בישראל, 4 גלאי אנומליות, מניות/אופציות ומיסוי רווחי הון
+      </div>
+    </div>
+    <div class="flex gap-sm items-center">
+      <a href="index.html" class="btn">→ חזרה לאפליקציה</a>
+      <button class="btn btn-primary" id="btn-rerun">▶ הרץ בדיקות מחדש</button>
+    </div>
+  </div>
+
+  <div class="card mb-lg" id="summary-card">
+    <div class="flex items-center justify-between mb-sm">
+      <div class="font-bold text-lg" id="summary-title">מריץ סוויטת בדיקות...</div>
+      <div class="text-sm font-mono bidi-ltr" id="summary-counts">0 / 0</div>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="summary-progress" style="width: 15%"></div>
+    </div>
+  </div>
+
+  <div id="suites-container"></div>
+
+  <!-- Vendor Libs -->
+  <script src="vendor/decimal.js"></script>
+  <script src="vendor/dexie.min.js"></script>
+  <script src="vendor/xlsx.full.min.js"></script>
+  <script src="vendor/chart.umd.min.js"></script>
+
+  <!-- Platform Modules -->
+  <script src="js/money.js"></script>
+  <script src="js/tauri-bridge.js"></script>
+  <script src="js/vault.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/parser.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/investments.js"></script>
+
+  <!-- Test Suite -->
+  <script src="js/tests.js"></script>
+
+  <script>
+    async function executeTests() {
+      const container = document.getElementById('suites-container');
+      const title = document.getElementById('summary-title');
+      const counts = document.getElementById('summary-counts');
+      const progress = document.getElementById('summary-progress');
+
+      container.innerHTML = '<div class="text-secondary text-sm">מבצע בדיקות קריפטוגרפיות ופיננסיות...</div>';
+      title.textContent = 'מריץ בדיקות...';
+
+      try {
+        const results = await window.TestSuite.runAll();
+        container.innerHTML = '';
+
+        results.suites.forEach(suite => {
+          const card = document.createElement('div');
+          card.className = 'test-suite-card';
+
+          const header = document.createElement('div');
+          header.className = 'test-suite-header';
+          header.innerHTML = `
+            <span>${suite.name}</span>
+            <span class="${suite.failed === 0 ? 'text-success' : 'text-danger'} text-sm bidi-ltr">
+              ${suite.passed} / ${suite.tests.length} passed
+            </span>
+          `;
+          card.appendChild(header);
+
+          suite.tests.forEach(test => {
+            const row = document.createElement('div');
+            row.className = 'test-item';
+            row.innerHTML = `
+              <div style="flex:1">
+                <div>${test.name}</div>
+                ${test.error ? `<div class="test-error-msg">${test.error}</div>` : ''}
+              </div>
+              <div class="flex items-center gap-sm bidi-ltr">
+                <span class="text-xs text-secondary font-mono">${test.durationMs}ms</span>
+                <span class="${test.passed ? 'test-pass' : 'test-fail'}">${test.passed ? '✓ PASS' : '✗ FAIL'}</span>
+              </div>
+            `;
+            card.appendChild(row);
+          });
+
+          container.appendChild(card);
+        });
+
+        counts.textContent = `${results.passed} / ${results.total} passed`;
+        const pct = results.total > 0 ? Math.round((results.passed / results.total) * 100) : 0;
+        progress.style.width = pct + '%';
+
+        if (results.failed === 0) {
+          title.textContent = `🎉 כל ${results.total} הבדיקות עברו בהצלחה מלאה (100%)!`;
+          progress.style.background = 'var(--success)';
+        } else {
+          title.textContent = `⚠️ ${results.failed} בדיקות נכשלו`;
+          progress.style.background = 'var(--danger)';
+        }
+      } catch (err) {
+        container.innerHTML = `<div class="card text-danger">שגיאה קריטית בהרצת הבדיקות: ${err.message}</div>`;
+      }
+    }
+
+    document.getElementById('btn-rerun').addEventListener('click', executeTests);
+    window.addEventListener('DOMContentLoaded', executeTests);
+  </script>
+</body>
+</html>
